@@ -6,7 +6,7 @@
 ![deko3d](https://img.shields.io/badge/graphics-deko3d-5E5E5E)
 ![Cheats](https://img.shields.io/badge/fork-with%20cheats-FFB000)
 
-### [Download](https://github.com/RandomTask-1/nfsmw-nx/releases/latest) · [How to install](#how-to-install) · [Cheats](#cheats-l--r--left) · [Official version](https://github.com/StevensND/nfsmw-nx)
+### [Download](https://github.com/RandomTask-1/nfsmw-nx/releases/latest) · [How to install](#how-to-install) · [Cheats](#cheats-l--r--left) · [Report a problem](https://github.com/RandomTask-1/nfsmw-nx/issues) · [Official version](https://github.com/StevensND/nfsmw-nx)
 
 </div>
 <h1 align=center>Need for Speed: Most Wanted — Nintendo Switch port, with cheats</h1>
@@ -16,7 +16,7 @@
 > The port itself is the work of StevensND and the people in the [credits](#credits). If you don't want cheats, use the
 > [official version](https://github.com/StevensND/nfsmw-nx).
 >
-> Please don't report problems with this version to StevensND or on their Discord. If something also fails in the official
+> Report problems with this version [here](https://github.com/RandomTask-1/nfsmw-nx/issues), not to StevensND or on their Discord. If something also fails in the official
 > version, then it is theirs to know about.
 
 **What this fork adds** to version 2.0.4:
