@@ -110,6 +110,14 @@ function(nfsmw_motor_base_setup TARGET)
     # nfsmw-nx (2026-12-19): the new version's notice and the update from the console: this build's version and the
     # nfsmw.toml it ships with (what the player changed is told from it).
     target_compile_definitions(${TARGET} PRIVATE NFSMW_VERSION="${NFSMW_VERSION}")
+    # Fork by RandomTask-1 (2026-12-31): for a build whose trasplantes.bin has only some editions
+    # (tools/editions/trasplantes_parcial.py): their names in nfsmw_ediciones_recetas.inc, separated by commas. The discs of
+    # the others are refused with a message. Empty: every edition.
+    set(NFSMW_ONLY_EDITIONS "" CACHE STRING "The editions trasplantes.bin was made with, by commas (empty: all)")
+    if(NFSMW_ONLY_EDITIONS)
+        set_property(SOURCE "${NFSMW_287_APP_DIR}/nfsmw_ediciones.cpp" APPEND PROPERTY
+                     COMPILE_DEFINITIONS NFSMW_ONLY_EDITIONS="${NFSMW_ONLY_EDITIONS}")
+    endif()
     set(_nfsmw_toml "${CMAKE_SOURCE_DIR}/nfsmw.toml")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_nfsmw_toml}")
     file(READ "${_nfsmw_toml}" _nfsmw_toml_texto)

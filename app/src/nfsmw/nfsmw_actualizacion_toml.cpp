@@ -60,10 +60,12 @@ std::string Normal(const std::string& v) {
   return "x" + sin;
 }
 
-bool Partes(const std::string& v, int (&n)[3]) {
+// Fork by RandomTask-1 (2026-12-31): a fourth number, the fork's own ("2.0.4.1"); without it, 0.
+bool Partes(const std::string& v, int (&n)[4]) {
   const char* p = v.c_str();
   if (*p == 'v' || *p == 'V') ++p;
-  for (int i = 0; i < 3; ++i) {
+  n[3] = 0;
+  for (int i = 0; i < 4; ++i) {
     if (*p < '0' || *p > '9') return false;
     char* fin = nullptr;
     const long x = std::strtol(p, &fin, 10);
@@ -76,6 +78,9 @@ bool Partes(const std::string& v, int (&n)[3]) {
         return true;
       }
       if (*p++ != '.') return false;
+    } else if (i == 2) {
+      if (*p == 0) return true;
+      if (*p++ != '.') return false;
     }
   }
   return *p == 0;  // not "1.1.0-beta" nor anything after it
@@ -84,9 +89,9 @@ bool Partes(const std::string& v, int (&n)[3]) {
 }  // namespace
 
 bool VersionPosterior(const std::string& a, const std::string& b) {
-  int x[3], y[3];
+  int x[4], y[4];
   if (!Partes(a, x) || !Partes(b, y)) return false;
-  for (int i = 0; i < 3; ++i)
+  for (int i = 0; i < 4; ++i)
     if (x[i] != y[i]) return x[i] > y[i];
   return false;
 }

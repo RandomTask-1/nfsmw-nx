@@ -6,6 +6,13 @@ their code and to the parts of this repository derived from them. The ultimate b
 ChanseyIsTheBest; code written for NFSMW-NX is copyright (c) 2026 StevensND. Each part is under the license of the folder
 it is in (see below).
 
+## This fork
+
+This repository is a modified version of [nfsmw-nx](https://github.com/StevensND/nfsmw-nx) 2.0.4 by StevensND, changed by
+RandomTask-1 since 2026-12-27: the cheat menu (`app/src/nfsmw/nfsmw_trucos.cpp` and its places in the game menu and the
+input driver), the Linux and WSL build, the check of the disc's edition and where new versions are looked for. The changes
+are copyright (c) 2026 RandomTask-1, under the license of the folder each one is in. The git history has them one by one.
+
 ## Projects this port is derived from
 
 | Project | Used for | License |

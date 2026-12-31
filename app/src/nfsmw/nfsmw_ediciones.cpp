@@ -36,6 +36,10 @@
 
 #include <fmt/format.h>
 
+#ifdef __SWITCH__
+#include <switch.h>
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
@@ -384,6 +388,31 @@ void ElegirIdioma() {
   }
 }
 
+// Fork by RandomTask-1 (2026-12-31): a build without the code of every edition (NFSMW_ONLY_EDITIONS). In the others' the
+// functions of their own are empty, so the game is not started with their discs.
+void RechazarSiFalta(const char* nombre) {
+#ifdef NFSMW_ONLY_EDITIONS
+  if (std::string("," NFSMW_ONLY_EDITIONS ",").find("," + std::string(nombre) + ",") != std::string::npos) return;
+  REXLOG_ERROR("[ediciones] {}: this build does not have its code (only " NFSMW_ONLY_EDITIONS " and the PAL ones that share "
+               "the Spanish layout)", nombre);
+#ifdef __SWITCH__
+  const bool jpn = std::strcmp(nombre, "Japonesa") == 0, kor = std::strcmp(nombre, "Coreana") == 0;
+  const bool cht = std::strcmp(nombre, "China tradicional") == 0;
+  const std::string texto =
+      std::string("This version with cheats does not support your edition of the game. Use the official NFSMW-NX instead.") +
+      (jpn   ? "\n\nこのチート版は、お使いのゲームの版に対応していません。公式の NFSMW-NX を使ってください。"
+       : kor ? "\n\n이 치트 버전은 사용 중인 게임 에디션을 지원하지 않습니다. 공식 NFSMW-NX를 사용하세요."
+       : cht ? "\n\n此作弊版本不支援您的遊戲版本。請使用官方的 NFSMW-NX。"
+             : "");
+  ErrorApplicationConfig c;
+  if (R_SUCCEEDED(errorApplicationCreate(&c, texto.c_str(), "github.com/StevensND/nfsmw-nx"))) errorApplicationShow(&c);
+  svcExitProcess();
+#endif
+#else
+  (void)nombre;
+#endif
+}
+
 bool Convertir(rex::runtime::XexModule* m) {
   static bool hecho = false;
   if (hecho || !m || !m->xex_header() || !m->base_address()) return false;
@@ -413,6 +442,7 @@ bool Convertir(rex::runtime::XexModule* m) {
                  h);
     return false;
   }
+  RechazarSiFalta(r->nombre);
   hecho = true;
   const int idioma = IdiomaDe(img, tam, r->dir_idioma, r->consola_idioma, r->consola_valor);
   const bool subtitulos = std::strcmp(r->nombre, "PAL ingles") == 0 && SubtitulosSiempre(img, tam, kSaltoSubtitulosIngles);

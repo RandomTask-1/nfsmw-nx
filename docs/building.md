@@ -120,7 +120,8 @@ For step 5, add `-DBANJO_GLSLANG_VALIDATOR=/usr/bin/glslangValidator` (package `
 Two shortcuts, for a build of your own when you do not have everything:
 
 - **Not every edition's executable**: `tools/editions/trasplantes_parcial.py` makes `app/assets/trasplantes.bin` with
-  the ones you have (always PAL Spanish, and for example `usa`). Do not use that NRO with the discs of the others.
+  the ones you have (always PAL Spanish, and for example `usa`). Add their names to step 5, for example
+  `-DNFSMW_ONLY_EDITIONS=USA`, and the NRO refuses the discs of the others with a message.
 - **No shader containers**: `tools/renut_empty_shader_table.py` in place of `switch_shaders.ps1` and
   `renut_release_shaders.py`. The NRO then takes the whole shader table from the installer page's `deko3d_glsl.bin`.
 

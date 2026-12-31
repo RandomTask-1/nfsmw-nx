@@ -62,7 +62,7 @@
 REXCVAR_DEFINE_BOOL(nfsmw_actualizacion, true, "NFSMW", "Looks for a new version when the game reaches its menus");
 REXCVAR_DEFINE_STRING(nfsmw_actualizacion_omitir, "", "NFSMW",
                       "The version whose notice is not shown (\"Don't notify me about this version\")");
-REXCVAR_DEFINE_STRING(nfsmw_actualizacion_url, "https://api.github.com/repos/StevensND/nfsmw-nx/releases/latest", "NFSMW",
+REXCVAR_DEFINE_STRING(nfsmw_actualizacion_url, "https://api.github.com/repos/RandomTask-1/nfsmw-nx/releases/latest", "NFSMW",
                       "Where the latest version is read from (GitHub's releases API)");
 
 namespace nfsmw::actualizacion {

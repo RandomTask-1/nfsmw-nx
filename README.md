@@ -4,12 +4,26 @@
 
 ![Nintendo Switch](https://img.shields.io/badge/Nintendo%20Switch-homebrew-E60012)
 ![deko3d](https://img.shields.io/badge/graphics-deko3d-5E5E5E)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/aCaza7xDZH)
+![Cheats](https://img.shields.io/badge/fork-with%20cheats-FFB000)
 
-### [Download](https://stevensnd.github.io/nfsmw-nx-installer/) · [Report a problem](https://github.com/StevensND/nfsmw-nx/issues) · [Discord](https://discord.gg/aCaza7xDZH)
+### [Download](https://github.com/RandomTask-1/nfsmw-nx/releases/latest) · [How to install](#how-to-install) · [Cheats](#cheats-l--r--left) · [Official version](https://github.com/StevensND/nfsmw-nx)
 
 </div>
-<h1 align=center>Need for Speed: Most Wanted — Nintendo Switch port</h1>
+<h1 align=center>Need for Speed: Most Wanted — Nintendo Switch port, with cheats</h1>
+
+> [!IMPORTANT]
+> **This is an unofficial fork of [StevensND's nfsmw-nx](https://github.com/StevensND/nfsmw-nx) that adds a cheat menu.**
+> The port itself is the work of StevensND and the people in the [credits](#credits). If you don't want cheats, use the
+> [official version](https://github.com/StevensND/nfsmw-nx).
+>
+> Please don't report problems with this version to StevensND or on their Discord. If something also fails in the official
+> version, then it is theirs to know about.
+
+**What this fork adds** to version 2.0.4:
+
+- A [cheat menu](#cheats-l--r--left) (**L + R + Left**) for pursuits, your car and your career. Everything is off until you
+  use it.
+- The steps to [build it on Linux and WSL](docs/building.md#on-linux-and-wsl).
 
 A native Nintendo Switch port of the Xbox 360 version of **Need for Speed: Most Wanted** (2005).
 
@@ -23,22 +37,38 @@ with no overclock.
 
 ## Supported editions
 
-**One NRO runs them all.** It recognises the edition from your own `default.xex`:
+This version runs **fewer editions than the official one**, because it was built with only some of the discs:
 
-- **PAL**: Spanish, English, French, German and Italian
-- **USA** (NTSC-U), **Japan** (NTSC-J), **Korea** (NTSC-K) and **Asia** (Traditional Chinese)
-- **Fan translations**: Brazilian Portuguese (on the Spanish disc), Russian and Polish (on the English one)
+| Edition | This version |
+| --- | --- |
+| **USA** (NTSC-U) | Yes, and it is the one it was tested with |
+| **PAL**: Spanish, French, German, Italian | Should work, not tested |
+| Brazilian Portuguese fan translation (on the Spanish disc) | Should work, not tested |
+| **PAL English**, and the Russian and Polish fan translations made on it | **No** |
+| **Japan**, **Korea** and **Asia** (Traditional Chinese) | **No** |
+
+With an edition it does not have, it shows a message and closes. The
+[official version](https://github.com/StevensND/nfsmw-nx) runs them all.
 
 The game starts in the language of your disc. If the disc has the texts of other languages, the **Language** setting of
 the menu (L + R + Right) changes it: English, French, German, Italian or Spanish.
 
 ## How to install
 
-1. Open the installer page: **https://stevensnd.github.io/nfsmw-nx-installer/**
+This version replaces one file, the NRO, of an official **2.0.4** installation.
+
+### 1. Install the official version
+
+Skip this if you already have the official 2.0.4 working.
+
+1. Open StevensND's installer page: **https://stevensnd.github.io/nfsmw-nx-installer/**
 2. Choose your format (**Disc image (.iso)** or **XEX format**, the folder with `default.xex`, `Movies` and `NFS`)
    and press **Create nfsmw-nx.zip**. Everything runs in your browser and the game files never leave your
    computer: the page detects your edition, downloads the NRO and makes the shaders from your disc.
 3. Extract the downloaded `nfsmw-nx.zip` into `sdmc:/switch/`.
+
+If you have an older version, press **Create nfsmw-nx-update.zip** instead and extract it over your folder: 2.0.4 needs new
+shaders, and the game does not draw properly with those of 2.0.3 or before.
 
 Your `nfsmw-nx` folder should look like this:
 
@@ -58,12 +88,23 @@ I suggest using the latest version of [Sphaira](https://github.com/NaGaa95/sphai
 Finally **CHECK [THIS SCREENSHOT](https://i.imgur.com/W4hpDcY.jpeg)** to know which options you must use to generate
 the forwarder.
 
+### 2. Put the version with cheats
+
+1. Start the official version once and check that the game works.
+2. Close the game and copy your `saves` folder somewhere safe.
+3. In `sdmc:/switch/nfsmw-nx/`, rename `nfsmw-nx.nro` to `nfsmw-nx.nro.bak`.
+4. Download `nfsmw-nx.nro` from [this fork's latest release](https://github.com/RandomTask-1/nfsmw-nx/releases/latest) and copy it there.
+5. Start the game as always and press **L + R + Left** to open the cheats.
+
+**To go back** to the official version, delete `nfsmw-nx.nro` and rename `nfsmw-nx.nro.bak` to `nfsmw-nx.nro`. Your saves
+stay, with whatever the cheats added to them.
+
 > [!NOTE]
-> **Updating:** when there is a new version, the main menu says so: press **L + R + Down** to download and install it. Your
-> saves, settings and songs are kept.
+> **Updating:** this version looks for new versions of this fork, not of the official one. When there is one, the main menu
+> says so: press **L + R + Down** to download and install it. Your saves, settings and songs are kept.
 >
-> **From version 1.0.0**, open the installer page again and press **Create nfsmw-nx-update.zip**, then extract it over your
-> existing folder. `nfsmw_shaders.nfsp` is no longer used and can be deleted.
+> The installer page always gives the official NRO: if you use it again, repeat step 2 afterwards. When the official version
+> moves on, wait for a release of this fork made from it before you update the shaders.
 
 > [!CAUTION]
 > **The first race after** installing or updating compiles the shaders it has not used yet, so **IT CAN STUTTER
@@ -282,6 +323,15 @@ the game for the code generator. The whole process is in [docs/building.md](docs
 
 ## Credits
 
+This fork:
+
+- **[StevensND](https://github.com/StevensND/nfsmw-nx)** — nfsmw-nx, the port this fork is made from: almost everything here
+  is their work, and so are the installer page and the console updater this version uses.
+- **[RandomTask-1](https://github.com/RandomTask-1)** — the cheat menu, the Linux and WSL build and the tests on the console.
+  The code was written with [Claude Code](https://claude.com/claude-code).
+
+The port, from StevensND's own credits:
+
 - **Electronic Arts and EA Black Box** — creators of Need for Speed: Most Wanted. This is an unofficial, fan-made
   port with no affiliation.
 - **[madelrandel-blip](https://github.com/madelrandel-blip/NFSMW-Recompiled)** — NFSMW Recompiled, the recompilation
@@ -301,9 +351,8 @@ the game for the code generator. The whole process is in [docs/building.md](docs
 
 ## Support
 
-**[HERE](https://linktr.ee/stevensmods)** are my social media
-
-If you enjoy my work and want to support me:
+The port is StevensND's work, so this is their page and not this fork's. **[HERE](https://linktr.ee/stevensmods)** are their
+social media, and if you enjoy the port you can support them:
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/stevenss)
 

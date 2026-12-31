@@ -7,6 +7,12 @@ cmake_minimum_required(VERSION 3.25)
 # nfsmw-nx (2026-12-02): C too. The base renderer enabled it (gpu.cmake), and a build without that renderer (decision B)
 # still has C libraries (the SDK's, the 287 render stack's uam and zstd).
 project(renut LANGUAGES C CXX)
+# Fork by RandomTask-1 (2026-12-31): the paths of the sources in the log's and the asserts' texts start at the repository,
+# not at the folder of the computer that built it.
+if(NOT MSVC)
+    get_filename_component(_nfsmw_repo "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+    add_compile_options("-fmacro-prefix-map=${_nfsmw_repo}/=")
+endif()
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -571,7 +577,9 @@ endif()
 # port sets its own here.
 set(RENUT_GAME_NAME "Need for Speed Most Wanted")
 # nfsmw-nx (2026-12-19): this port's version (the NRO's and the new version's notice, src/nfsmw/nfsmw_actualizacion.cpp).
-set(NFSMW_VERSION "2.0.4")
+# Fork by RandomTask-1 (2026-12-31): the first three numbers are the version of StevensND's nfsmw-nx it is made from, the
+# fourth is the fork's own.
+set(NFSMW_VERSION "2.0.4.1")
 
 # pokersmash-nx (2026-11-25): the number of bulk-copy shards, set here only. tools/localize_native.py reads this line
 # (one app/generated/hot/banjo_hot_bulk_<k>.inc per shard) and each shard k is compiled by src/cpu/banjo_hot_shard_<k>.cpp
@@ -1878,7 +1886,7 @@ if(REXGLUE_PLATFORM_SWITCH)
     # 2026-12-29: version 1.0.4, the base's ports up to 2080; no MSAA and CMAA2 by default, handheld and docked.
     rexglue_switch_add_nro(renut
         NAME "${RENUT_GAME_NAME}"  # port 193: set once, above
-        AUTHOR "StevensND"
+        AUTHOR "StevensND, RandomTask-1"
         VERSION "${NFSMW_VERSION}"
         ${RENUT_ICON_ARG})
 endif()
