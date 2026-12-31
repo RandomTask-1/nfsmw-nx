@@ -131,6 +131,9 @@ changes until you use them (1x is the game's own value), and the multipliers are
 
 - **Nitrous use** and **Nitrous recharge**: how fast your nitrous runs out (0x: never) and fills up again.
 - **Nitrous boost**: how hard it pushes the car.
+- **Low-RPM torque**: fills in what the engine lacks below its peak, in steps of 10%, up to full torque from idle.
+- **Torque split**: how much of the engine's torque goes to the front and rear wheels, in steps of 10%: 0% / 100% is
+  rear-wheel drive, 100% / 0% front-wheel drive, and the rest all-wheel drive.
 - **Ramming weight**: how heavy your car is when it hits others. Above 1x it can also move trucks and their trailers. Its speed and handling do not change.
 - **Spike-proof tires**: spike strips do nothing to your car. It is remembered for the next time.
 - **Flat tire grip**: your blown tires slide but keep rolling, with this much of their grip. The game locks those wheels.

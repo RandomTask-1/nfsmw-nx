@@ -82,6 +82,13 @@
 //    Without it the sheet still came out fixed (+224 is 1) in every hit logged, so that is cleared too.
 //  - nitrous: a racing car's engine works it out in sub_82424AF0 (r3: the engine): +252 is the tank, from 0 to 1, that it
 //    empties or fills, and what it returns (f1, 1 without nitrous) multiplies the torque. The three are scaled after it.
+//  - low-RPM torque: what sub_82424AF0 returns multiplies the torque of the engine's curve (its record at +336: nine points
+//    at most from +8, from the idle speed, +92, to the top one, +84; the engine's speed, in rad/s, is at +240) and of the
+//    turbo (+156, below 0 at low speeds). Below the peak it is raised by what the curve lacks there.
+//  - torque split: an engine's update (sub_82425208, from sub_82426270, r3: the engine) reads the front axle's share from
+//    the transmission's record (+356 -> +112; 0: rear wheels, 1: front wheels). Any value in between is the same to the
+//    game: both axles get the same change of speed. So the share is put there for the length of the call, and then the
+//    axle with the smaller one keeps only its part of what the call changed: 0, 50 and 100% are the game's own three.
 //  - the heat only goes down in steps, never with time: ten functions (sub_822CE898 ...) multiply the heat of a career
 //    car's record (+12) by a factor, after some events and with the changes made to the car.
 #include "nfsmw_trucos.h"
@@ -176,6 +183,15 @@ REXCVAR_DEFINE_DOUBLE(nfsmw_trucos_empuje_nitro, 1.0, "NFSMW",
                       "Cheat menu: how much torque the player's nitrous adds, times this (1: the game's)")
     .range(0.1, 10.0);
 
+REXCVAR_DEFINE_INT32(nfsmw_trucos_par_bajo, 0, "NFSMW",
+                     "Cheat menu: how much of the torque the player's engine lacks below its peak is added, in percent (0: "
+                     "the game's; 100: the peak torque from idle)")
+    .range(0, 100);
+REXCVAR_DEFINE_INT32(nfsmw_trucos_reparto, -1, "NFSMW",
+                     "Cheat menu: how much of the engine's torque goes to the front wheels of the player's car, in percent "
+                     "(-1: the car's own; 0: rear-wheel drive; 100: front-wheel drive)")
+    .range(-1, 100);
+
 REX_EXTERN(__imp__sub_82366AE0);  // AwardPlayerBounty(r3)
 REX_EXTERN(__imp__sub_82366C68);  // GetPlayerBounty() -> r3
 REX_EXTERN(__imp__sub_82367A20);  // SetWorldHeat(f1)
@@ -191,6 +207,7 @@ REX_EXTERN(__imp__sub_8241B390);  // the forces of a wheel (r3) of a police car
 REX_EXTERN(__imp__sub_8240FFC0);  // ResetDamage of a police car (r3: its damage interface)
 REX_EXTERN(__imp__sub_824092B0);  // a car (r3) fills in its sheet (r6) for a collision with another body
 REX_EXTERN(__imp__sub_82417880);  // the wheel forces of a racing car (r3: its suspension, r4: its state)
+REX_EXTERN(__imp__sub_82426270);  // the update of a racing car's engine (r3)
 REX_EXTERN(__imp__sub_82424AF0);  // the nitrous of a racing car's engine (r3) -> f1, what multiplies the torque
 REX_EXTERN(__imp__sub_82114368);  // a pursuit (r3: its interface at +72) gets a new wave of cops
 REX_EXTERN(__imp__sub_82118F80);  // the cops a pursuit (r3) wants on the road (r4: the list, r5: its length)
@@ -1029,11 +1046,37 @@ static void FuerzasDeRuedas(PPCContext& ctx, uint8_t* base) {
   }
 }
 
+// What the torque of an engine is multiplied by to fill in this part (0 to 1) of what it lacks below its peak.
+static double RellenoDePar(const uint8_t* base, uint32_t motor, double parte) {
+  const uint32_t datos = Leer32(base, motor + 336);
+  if (!datos) return 1.0;
+  const uint32_t puntos = Leer32(base, datos) & 0xFFFF;  // u16 +0: room for, u16 +2: how many
+  const double ralenti = LeerF32(base, datos + 92), tope = LeerF32(base, datos + 84);
+  if (puntos < 2 || puntos > 9 || !(tope > ralenti)) return 1.0;
+  uint32_t cima = 0;
+  double maximo = 0.0;
+  for (uint32_t k = 0; k < puntos; ++k) {
+    const double par = LeerF32(base, datos + 8 + 4 * k);
+    if (par > maximo) maximo = par, cima = k;
+  }
+  constexpr double kRpm = 9.549296585513721;  // from rad/s
+  const double donde =
+      std::max(0.0, (LeerF32(base, motor + 240) * kRpm - ralenti) / (tope - ralenti) * double(puntos - 1));
+  if (!(donde < double(cima))) return 1.0;  // at the peak or over it (or not a number)
+  const uint32_t k = uint32_t(donde);
+  const double a = LeerF32(base, datos + 8 + 4 * k), b = LeerF32(base, datos + 12 + 4 * k);
+  const double turbo = std::clamp(double(LeerF32(base, motor + 156)), -0.5, 0.0);
+  const double tiene = (a + (b - a) * (donde - k)) / maximo * (1.0 + turbo);
+  if (!(tiene > 0.05)) return 1.0;
+  return 1.0 + parte * (std::max(1.0, 1.0 / tiene) - 1.0);
+}
+
 static void Nitro(PPCContext& ctx, uint8_t* base) {
   const uint32_t motor = ctx.r3.u32;
   const double gasto = REXCVAR_GET(nfsmw_trucos_gasto_nitro), recarga = REXCVAR_GET(nfsmw_trucos_recarga_nitro);
   const double empuje = REXCVAR_GET(nfsmw_trucos_empuje_nitro);
-  if ((gasto == 1.0 && recarga == 1.0 && empuje == 1.0) || !EsDelJugador(ctx, base, motor)) {
+  const int par_bajo = REXCVAR_GET(nfsmw_trucos_par_bajo);
+  if ((gasto == 1.0 && recarga == 1.0 && empuje == 1.0 && par_bajo <= 0) || !EsDelJugador(ctx, base, motor)) {
     __imp__sub_82424AF0(ctx, base);
     return;
   }
@@ -1046,6 +1089,44 @@ static void Nitro(PPCContext& ctx, uint8_t* base) {
   if (ahora != antes && por != 1.0 && !(tope && por > 0.0))
     EscribirF32(base, motor + kDepositoNitro, float(std::clamp(antes + (double(ahora) - antes) * por, 0.0, 1.0)));
   if (ctx.f1.f64 > 1.0) ctx.f1.f64 = double(float(1.0 + (ctx.f1.f64 - 1.0) * empuje));
+  if (par_bajo > 0) ctx.f1.f64 = double(float(ctx.f1.f64 * RellenoDePar(base, motor, std::min(par_bajo, 100) / 100.0)));
+}
+
+// The update of a racing car's engine, which sets the speed of the wheels it drives.
+static void Traccion(PPCContext& ctx, uint8_t* base) {
+  constexpr uint32_t kPonerVelocidadDeRueda = 0x82414218;  // SuspensionRacer's: the class whose fields are known
+  const int reparto = REXCVAR_GET(nfsmw_trucos_reparto);
+  const uint32_t motor = ctx.r3.u32;
+  if (reparto < 0 || !EsDelJugador(ctx, base, motor)) [[likely]] {
+    __imp__sub_82426270(ctx, base);
+    return;
+  }
+  const uint32_t cambio = Leer32(base, motor + 356), suspension = Leer32(base, motor + 280);
+  if (!cambio || !suspension || Leer32(base, Leer32(base, suspension) + 84) != kPonerVelocidadDeRueda) {
+    __imp__sub_82426270(ctx, base);
+    return;
+  }
+  // Wheels 0 and 1 are the front ones.
+  uint32_t velocidad[4];
+  float antes[4];
+  for (uint32_t k = 0; k < 4; ++k) {
+    const uint32_t rueda = Leer32(base, suspension + 372 + 4 * k);
+    velocidad[k] = rueda ? rueda + 220 : 0;
+    antes[k] = rueda ? LeerF32(base, velocidad[k]) : 0.0f;
+  }
+  const double delante = std::min(reparto, 100) / 100.0;
+  const float suyo = LeerF32(base, cambio + 112);
+  EscribirF32(base, cambio + 112, float(delante));
+  __imp__sub_82426270(ctx, base);
+  EscribirF32(base, cambio + 112, suyo);
+  if (delante <= 0.0 || delante >= 1.0 || delante == 0.5) return;
+  const uint32_t eje = delante < 0.5 ? 0 : 2;  // the axle with the smaller share
+  const double parte = delante < 0.5 ? delante / (1.0 - delante) : (1.0 - delante) / delante;
+  for (uint32_t k = eje; k < eje + 2; ++k) {
+    if (!velocidad[k]) continue;
+    const float ahora = LeerF32(base, velocidad[k]);
+    if (ahora != antes[k]) EscribirF32(base, velocidad[k], float(antes[k] + (double(ahora) - antes[k]) * parte));
+  }
 }
 
 // A car is put back on the road.
@@ -1120,6 +1201,53 @@ Texto kGastoNitro = {"Nitrous use", "Usage du nitro", "Lachgasverbrauch", "Consu
 Texto kRecargaNitro = {"Nitrous recharge", "Recharge du nitro", "Lachgas-Aufladung", "Ricarica protossido", "Recarga de nitro",
                        "Ładowanie nitro", "Зарядка нитро", "Recarga de nitro", "ナイトロ回復", "니트로 충전", "氮气恢复",
                        "氮氣恢復"};
+Texto kParBajo = {"Low-RPM torque", "Couple à bas régime", "Drehmoment unten", "Coppia ai bassi regimi", "Par a bajas vueltas",
+                  "Moment na niskich obrotach", "Момент на низких оборотах", "Binário a baixa rotação", "低回転トルク",
+                  "저회전 토크", "低转速扭矩", "低轉速扭力"};
+Texto kAyudaParBajo = {
+    "Fills in the engine's torque below its peak, so the car pulls better at low RPM. 100%: full torque from idle. 0% is the game's.",
+    "Comble le couple du moteur sous son maximum : la voiture tire mieux à bas régime. 100% : couple maximal dès le ralenti. 0% est la "
+    "valeur du jeu.",
+    "Füllt das Drehmoment unterhalb des Maximums auf: Das Auto zieht unten besser. 100%: volles Drehmoment ab Leerlauf. 0% ist der Wert "
+    "des Spiels.",
+    "Aumenta la coppia sotto il picco: l'auto spinge meglio ai bassi regimi. 100%: coppia massima dal minimo. 0% è quello del gioco.",
+    "Rellena el par del motor por debajo de su máximo: el coche tira mejor a bajas vueltas. 100%: todo el par desde el ralentí. 0% es "
+    "lo del juego.",
+    "Uzupełnia moment poniżej maksimum, więc auto lepiej ciągnie z dołu. 100%: pełny moment od biegu jałowego. 0% to wartość gry.",
+    "Добавляет момент ниже пика, и машина лучше тянет на низких оборотах. 100% — полный момент с холостого хода. 0% — как в игре.",
+    "Preenche o binário abaixo do máximo: o carro puxa melhor a baixa rotação. 100%: binário máximo desde o ralenti. 0% é o do jogo.",
+    "最大トルクより低い回転数のトルクを補い、低回転での加速を良くします。100%ではアイドリングから最大トルクになります。0%はゲーム本来の値です。",
+    "최대 토크 아래 회전수의 토크를 채워 저회전에서 더 잘 나갑니다. 100%: 공회전부터 최대 토크. 0%는 게임 기본값입니다.",
+    "补足峰值以下转速的扭矩，使车辆在低转速时加速更好。100%：怠速起即为最大扭矩。0% 为游戏原值。",
+    "補足峰值以下轉速的扭力，使車輛在低轉速時加速更好。100%：怠速起即為最大扭力。0% 為遊戲原值。",
+};
+Texto kReparto = {"Torque split (front / rear)", "Répartition du couple (avant / arrière)", "Drehmoment (vorn / hinten)",
+                  "Ripartizione coppia (ant. / post.)", "Reparto del par (delante / detrás)", "Podział momentu (przód / tył)",
+                  "Крутящий момент (перёд / зад)", "Divisão do binário (frente / trás)", "トルク配分（前／後）",
+                  "토크 배분 (앞 / 뒤)", "扭矩分配（前／后）", "扭力分配（前／後）"};
+Texto kDelCoche = {"Car's own", "Celle de la voiture", "Wie das Auto", "Dell'auto", "El del coche", "Jak w samochodzie",
+                   "Как у машины", "A do carro", "車の設定", "차량 기본값", "车辆原值", "車輛原值"};
+Texto kAyudaReparto = {
+    "How much of the engine's torque goes to the front and rear wheels. 0% / 100% is rear-wheel drive, 100% / 0% front-wheel drive, "
+    "and the rest all-wheel drive.",
+    "Part du couple moteur envoyée aux roues avant et arrière. 0% / 100% : propulsion, 100% / 0% : traction, le reste : quatre "
+    "roues motrices.",
+    "Wie viel Drehmoment an die Vorder- und Hinterräder geht. 0% / 100% ist Heckantrieb, 100% / 0% Frontantrieb, alles "
+    "dazwischen Allradantrieb.",
+    "Quanta coppia va alle ruote anteriori e posteriori. 0% / 100% è trazione posteriore, 100% / 0% anteriore, il resto "
+    "integrale.",
+    "Cuánto par del motor va a las ruedas delanteras y traseras. 0% / 100% es tracción trasera, 100% / 0% delantera, y lo demás, "
+    "a las cuatro ruedas.",
+    "Ile momentu silnika trafia na przednie i tylne koła. 0% / 100% to napęd na tył, 100% / 0% na przód, a reszta na cztery koła.",
+    "Сколько крутящего момента идёт на передние и задние колёса. 0% / 100% — задний привод, 100% / 0% — передний, остальное — "
+    "полный.",
+    "Quanto binário do motor vai para as rodas da frente e de trás. 0% / 100% é tração traseira, 100% / 0% dianteira, e o resto "
+    "integral.",
+    "エンジンのトルクを前輪と後輪に配る割合です。0% / 100%は後輪駆動、100% / 0%は前輪駆動、その間は四輪駆動です。",
+    "엔진 토크를 앞바퀴와 뒷바퀴에 나누는 비율입니다. 0% / 100%는 후륜구동, 100% / 0%는 전륜구동, 그 사이는 사륜구동입니다.",
+    "发动机扭矩分配到前轮和后轮的比例。0% / 100% 为后驱，100% / 0% 为前驱，其余为四驱。",
+    "引擎扭力分配到前輪和後輪的比例。0% / 100% 為後驅，100% / 0% 為前驅，其餘為四驅。",
+};
 Texto kEmpujeNitro = {"Nitrous boost", "Poussée du nitro", "Lachgasschub", "Spinta protossido", "Empuje del nitro", "Moc nitro",
                       "Сила нитро", "Impulso do nitro", "ナイトロの加速力", "니트로 추진력", "氮气推力", "氮氣推力"};
 Texto kAyudaGastoNitro = {
@@ -1882,6 +2010,15 @@ void FilasPersecucion(std::vector<Fila>& filas, int i) {
                           dura < 0.0f ? std::string() : Numero(std::round(dura * enfriamiento * 10.0) / 10.0) + " s"));
 }
 
+void PonerEntero(const char* clave, int ahora, int nuevo) {
+  if (nuevo == ahora || !Permitido()) return;
+  const std::string valor = std::to_string(nuevo);
+  const bool puesto = rex::cvar::SetFlagByName(clave, valor);
+  const bool escrito = blur::GameMenuWriteKey(g_config, clave, valor);
+  REXLOG_INFO("[cheats] {} = {}{}{}", clave, valor, puesto ? "" : " (NOT taken)",
+              escrito ? "" : " (NOT written to the player's file)");
+}
+
 void FilasCoche(std::vector<Fila>& filas, int i) {
   filas.push_back(FilaPor(kGastoNitro[i], kAyudaGastoNitro[i], "nfsmw_trucos_gasto_nitro",
                           REXCVAR_GET(nfsmw_trucos_gasto_nitro), 0.0, {}));
@@ -1889,6 +2026,18 @@ void FilasCoche(std::vector<Fila>& filas, int i) {
                           REXCVAR_GET(nfsmw_trucos_recarga_nitro), 0.0, {}, 10.0));
   filas.push_back(FilaPor(kEmpujeNitro[i], kAyudaEmpujeNitro[i], "nfsmw_trucos_empuje_nitro",
                           REXCVAR_GET(nfsmw_trucos_empuje_nitro), 0.25, {}));
+  const int par_bajo = REXCVAR_GET(nfsmw_trucos_par_bajo);
+  filas.push_back(NuevaFila(kParBajo[i], std::to_string(par_bajo) + "%", kAyudaParBajo[i], false, [par_bajo](int paso) {
+    PonerEntero("nfsmw_trucos_par_bajo", par_bajo, std::clamp((par_bajo / 10 + (paso > 0 ? 1 : -1)) * 10, 0, 100));
+  }));
+  const int reparto = REXCVAR_GET(nfsmw_trucos_reparto);
+  filas.push_back(NuevaFila(
+      kReparto[i], reparto < 0 ? std::string(kDelCoche[i]) : std::to_string(reparto) + "% / " + std::to_string(100 - reparto) + "%",
+      kAyudaReparto[i], false, [reparto](int paso) {
+        // The car's own (-1), and then from 0 to 100 in tens.
+        const int decena = std::clamp((reparto < 0 ? -1 : reparto / 10) + (paso > 0 ? 1 : -1), -1, 10);
+        PonerEntero("nfsmw_trucos_reparto", reparto, decena < 0 ? -1 : decena * 10);
+      }));
   filas.push_back(FilaPor(kPesoChoque[i], kAyudaPesoChoque[i], "nfsmw_trucos_peso_choque", REXCVAR_GET(nfsmw_trucos_peso_choque),
                           0.25, {}, 50.0));  // a semi weighs 10,000 kg and so does its trailer
   filas.push_back(FilaSiNo(kSinPinchos[i], kAyudaSinPinchos[i], "nfsmw_trucos_sin_pinchos",
@@ -1958,7 +2107,8 @@ std::string Filas(std::vector<Fila>& filas, int idioma, int pestana) {
                         &kAyudaDeposito, &kAyudaRival, &kGarajeLleno, &kYaTienes, &kAyudaAgarrePinchadas, &kAyudaPesoChoque, &kAyudaTiempoDetencion, &kAyudaVelocidadDetencion, &kAyudaDistanciaDetencion,
                         &kAyudaTiempoHuida, &kEnfriamiento, &kAyudaEnfriamiento, &kAyudaSubida, &kAyudaBajada,
                         &kSinMasFichas, &kAyudaTiempoRefuerzos, &kAyudaRefuerzosParados, &kAyudaCantidad, &kAyudaGastoNitro,
-                        &kAyudaRecargaNitro, &kAyudaEmpujeNitro, &kAyudaPinchosPolicia, &kAyudaCastigoReinicio})
+                        &kAyudaRecargaNitro, &kAyudaEmpujeNitro, &kAyudaPinchosPolicia, &kAyudaCastigoReinicio,
+                        &kAyudaReparto, &kAyudaParBajo})
     filas[0].choice_help.push_back((*t)[i]);
   const Aviso aviso = g_aviso.load(std::memory_order_acquire);
   if (aviso != Aviso::kNinguno && AhoraMs() < g_aviso_hasta.load(std::memory_order_relaxed)) {
@@ -1979,7 +2129,7 @@ std::string Filas(std::vector<Fila>& filas, int idioma, int pestana) {
 
 std::string Textos() {
   std::string s;
-  for (const auto* t : {&kCastigoReinicio, &kAyudaCastigoReinicio, &kPinchosPolicia, &kReventadas, &kDestrozado, &kAyudaPinchosPolicia, &kPersecucion, &kCoche, &kCarrera, &kCantidad, &kAyudaCantidad, &kGastoNitro, &kRecargaNitro,
+  for (const auto* t : {&kParBajo, &kAyudaParBajo, &kReparto, &kDelCoche, &kAyudaReparto, &kCastigoReinicio, &kAyudaCastigoReinicio, &kPinchosPolicia, &kReventadas, &kDestrozado, &kAyudaPinchosPolicia, &kPersecucion, &kCoche, &kCarrera, &kCantidad, &kAyudaCantidad, &kGastoNitro, &kRecargaNitro,
                         &kEmpujeNitro, &kAyudaGastoNitro, &kAyudaRecargaNitro, &kAyudaEmpujeNitro, &kCalor, &kDinero, &kRecompensa, &kNunca, &kAyudaCalor, &kAyudaDinero, &kAyudaRecompensa,
                         &kAyudaNunca, &kConduciendo, &kSinPartida, &kSinCopia, &kTiempoDetencion, &kVelocidadDetencion,
                         &kTiempoHuida, &kSubida, &kBajada, &kAyudaTiempoDetencion, &kAyudaVelocidadDetencion,
@@ -2028,6 +2178,7 @@ REX_HOOK_RAW(sub_82431018) { nfsmw::trucos::Reinicio(ctx, base); }
 REX_HOOK_RAW(sub_82404900) { nfsmw::trucos::Choque(ctx, base); }
 REX_HOOK_RAW(sub_824027C0) { nfsmw::trucos::PasoDeCuerpo(ctx, base); }
 REX_HOOK_RAW(sub_824092B0) { nfsmw::trucos::PesoEnChoque(ctx, base); }
+REX_HOOK_RAW(sub_82426270) { nfsmw::trucos::Traccion(ctx, base); }
 REX_HOOK_RAW(sub_82424AF0) { nfsmw::trucos::Nitro(ctx, base); }
 REX_HOOK_RAW(sub_82417880) { nfsmw::trucos::FuerzasDeRuedas(ctx, base); }
 
