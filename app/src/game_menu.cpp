@@ -1218,6 +1218,15 @@ GameMenuStyle GameMenuLook(const ImGuiIO& io) {  // nfsmw-nx (2026-12-19): game_
   return UpdateConfigFile(config, {e});
 }
 
+[[gnu::cold]] bool GameMenuRemoveKeys(const std::filesystem::path& config, const std::vector<std::string>& keys) {
+  std::vector<FileEdit> edits(keys.size());
+  for (size_t i = 0; i < keys.size(); ++i) {
+    edits[i].key = keys[i];
+    edits[i].remove = true;
+  }
+  return UpdateConfigFile(config, edits);
+}
+
 const char* GameMenuText(int id) { return Tr(id); }  // banjo-nx (2026-11-19): game_menu.h
 std::vector<GameMenuDialog::Setting> GameMenuSettingsRows(int language_row, const std::string& file) {
   const int saved = g_lang;
@@ -1905,7 +1914,8 @@ void GameMenuDialog::OnDraw(ImGuiIO& io) {
   }
   if (IsCheatTab(tab_) && ImGui::GetTime() >= cheats_next_) {  // what the game has now
     cheats_next_ = ImGui::GetTime() + 0.1;
-    cheats_[tab_ - kTabPursuit] = MakeCheats(tab_ - kTabPursuit);
+    for (int i = 0; i < int(std::size(cheats_)); ++i)  // all: the tabs show which have something changed
+      cheats_[i] = MakeCheats(i);
   }
   if (state_ == State::kOpen) {
     if (Pressed(ImGuiKey_GamepadStart, ImGuiKey_Escape, ImGuiKey_None, false)) {
@@ -2125,6 +2135,12 @@ void GameMenuDialog::DrawTabs(float width) {
       dl->AddRectFilled(a, b, U32(kAccent), 6.0f);
     dl->AddText(tab_font, tab_size, ImVec2(x, origin.y + (height - ts.y) * 0.5f),
                 i == tab_ ? U32(kBlack, 1.0f / kBlack.w) : U32(kText), name.c_str());
+    if (IsCheatTab(i)) {  // a dot by the name of a tab with something changed
+      const auto& cheats = cheats_[i - kTabPursuit];
+      if (std::any_of(cheats.begin(), cheats.end(), [](const Setting& s) { return s.changed; }))
+        dl->AddCircleFilled(ImVec2(x + ts.x + pad * 0.5f, origin.y + height * 0.28f), tab_size * 0.13f,
+                            i == tab_ ? U32(kBlack, 1.0f / kBlack.w) : U32(kAccent));
+    }
     x += ts.x;
   }
   // The thick line under the tabs (with Rainbow, the hues along it, turning).
@@ -2265,6 +2281,8 @@ void GameMenuDialog::DrawSettingsRows(const std::vector<Setting*>& rows, bool co
     const float ty = p.y + (row_height_ - font) * 0.5f;
     std::string label = s.label;
     dl->AddText(ImVec2(p.x + pad * 1.6f, ty), U32(sel ? kText : kTextDim), label.c_str());
+    if (s.changed)
+      dl->AddCircleFilled(ImVec2(p.x + pad * 1.05f, p.y + row_height_ * 0.5f), font * 0.15f, U32(kAccent));
     if (s.restart) {
       const float lw = ImGui::CalcTextSize(label.c_str()).x;
       dl->AddText(ImVec2(p.x + pad * 1.6f + lw + font * 0.15f, ty), U32(kAccent), "*");
@@ -2286,7 +2304,7 @@ void GameMenuDialog::DrawSettingsRows(const std::vector<Setting*>& rows, bool co
     const bool warn = s.key == "four_core_mode" && s.value != s.default_choice;  // Off: the warning's colour
     const ImVec2 vs = ImGui::CalcTextSize(value.c_str());
     const float vx = p.x + value_x + (value_w - vs.x) * 0.5f;
-    dl->AddText(ImVec2(vx, ty), U32(warn ? kWarn : pending ? kPending : (sel ? kAccent : kText)), value.c_str());
+    dl->AddText(ImVec2(vx, ty), U32(warn ? kWarn : pending ? kPending : (sel || s.changed ? kAccent : kText)), value.c_str());
     if (sel && s.key != kResetKey && !s.button) {
       const float cy = p.y + row_height_ * 0.5f, h = font * 0.32f;
       const float lx = p.x + value_x + arrow_w * 0.35f, rx = p.x + value_x + value_w - arrow_w * 0.35f;

@@ -579,7 +579,7 @@ set(RENUT_GAME_NAME "Need for Speed Most Wanted")
 # nfsmw-nx (2026-12-19): this port's version (the NRO's and the new version's notice, src/nfsmw/nfsmw_actualizacion.cpp).
 # Fork by RandomTask-1 (2026-12-31): the first three numbers are the version of StevensND's nfsmw-nx it is made from, the
 # fourth is the fork's own.
-set(NFSMW_VERSION "2.0.4.1")
+set(NFSMW_VERSION "2.0.4.2")
 
 # pokersmash-nx (2026-11-25): the number of bulk-copy shards, set here only. tools/localize_native.py reads this line
 # (one app/generated/hot/banjo_hot_bulk_<k>.inc per shard) and each shard k is compiled by src/cpu/banjo_hot_shard_<k>.cpp

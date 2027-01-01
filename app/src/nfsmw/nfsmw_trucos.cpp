@@ -122,10 +122,11 @@ REXCVAR_DEFINE_DOUBLE(nfsmw_trucos_tiempo_detencion, 1.0, "NFSMW",
 REXCVAR_DEFINE_DOUBLE(nfsmw_trucos_velocidad_detencion, 1.0, "NFSMW",
                       "Cheat menu: the speed under which the player can be busted, times this (1: the game's)")
     .range(0.1, 10.0);
-REXCVAR_DEFINE_INT32(nfsmw_trucos_castigo_reinicio, 90, "NFSMW",
-                     "Cheat menu: metres within which a cop can use the two seconds after a reset with the button, in which "
-                     "the player is busted at any speed and four times as fast (90: the game's; 0: never)")
-    .range(0, 90);
+REXCVAR_DEFINE_DOUBLE(nfsmw_trucos_distancia_reinicio, 1.0, "NFSMW",
+                      "Cheat menu: how close a cop has to be to use the two seconds after a reset with the button, in which "
+                      "the player is busted at any speed and four times as fast, times this (1: the game's, 90 metres; 0: "
+                      "never)")
+    .range(0.0, 1.0);
 REXCVAR_DEFINE_DOUBLE(nfsmw_trucos_distancia_detencion, 1.0, "NFSMW",
                       "Cheat menu: how close a cop has to be to bust the player, times this (1: the game's, 15 metres)")
     .range(0.1, 10.0);
@@ -246,7 +247,7 @@ constexpr uint32_t kTipoHelicoptero = 0x82A2DF44;  // the type of cop that is th
 constexpr uint32_t kOleadaEnNivel = 112, kSubidaEnNivel = 120, kHuidaEnNivel = 144, kRefuerzosEnNivel = 160;
 constexpr double kPerdido = 7.0;  // seconds unseen until the police lose the player
 constexpr double kDistancia = 15.0;  // metres: a cop closer than this can bust the player
-constexpr int kCastigo = 90, kPasoCastigo = 15;  // metres: the same in the two seconds after a reset
+constexpr double kCastigo = 90.0;    // metres: the same in the two seconds after a reset
 constexpr float kAltura = 1.5f;      // and no higher or lower than this
 constexpr float kLejos = 3.0e38f;
 constexpr int kCalorMinimo = 10, kCalorMaximo = 50;  // in tenths
@@ -263,7 +264,8 @@ constexpr uint32_t kTiposDeposito[] = {17, 20, 21};
 constexpr uint32_t kGarajeEnPerfil = 1052, kDeCarrera = 0xF0002, kDePapeles = 0x40;
 constexpr int kPrimerRival = 15, kUltimoRival = 2;
 
-enum class Aviso { kNinguno, kConduciendo, kSinPartida, kSinCopia, kGarajeLleno, kYaTienes, kSinMasFichas };
+enum class Aviso { kNinguno, kConduciendo, kSinPartida, kSinCopia, kGarajeLleno, kYaTienes, kSinMasFichas,
+                   kConfirmarApagar, kApagados };
 
 // What the menu asks for (0: nothing).
 std::atomic<int64_t> g_mas_dinero{0};
@@ -440,7 +442,7 @@ double PoliciaMasCerca(PPCContext& ctx, uint8_t* base, uint32_t persecucion, uin
 // After the update worked out what the busted meter goes up (dt / 4; dt after a reset) or down (-dt / 2) by: the same with
 // other distances (por: times the usual one; castigo: metres, after a reset).
 void CambiarDistancia(PPCContext& ctx, uint8_t* base, uint32_t persecucion, uint32_t perpetrador, double dt, double por,
-                      int castigo) {
+                      double castigo) {
   const uint32_t objetivo = Leer32(base, persecucion + 180);
   // +296 and +297: the states in which the update does not look at the distance.
   if ((por == 1.0 && castigo >= kCastigo) || !objetivo || !(dt > 0.0) || base[persecucion + 296] || base[persecucion + 297])
@@ -694,7 +696,7 @@ static void Persecucion(PPCContext& ctx, uint8_t* base) {
   const double detencion = REXCVAR_GET(nfsmw_trucos_tiempo_detencion);
   const double velocidad = REXCVAR_GET(nfsmw_trucos_velocidad_detencion);
   const double distancia = REXCVAR_GET(nfsmw_trucos_distancia_detencion);
-  const int castigo = REXCVAR_GET(nfsmw_trucos_castigo_reinicio);
+  const double castigo = kCastigo * REXCVAR_GET(nfsmw_trucos_distancia_reinicio);
   const double evasion = std::max(REXCVAR_GET(nfsmw_trucos_tiempo_huida), 0.1);
   const double enfriamiento = std::max(REXCVAR_GET(nfsmw_trucos_tiempo_enfriamiento), 0.1);
   const double subida = REXCVAR_GET(nfsmw_trucos_subida_calor);
@@ -1409,9 +1411,8 @@ Texto kVelocidadDetencion = {"Busted speed", "Vitesse d'arrestation", "Verhaftun
 Texto kDistanciaDetencion = {"Busted distance", "Distance d'arrestation", "Verhaftungsabstand", "Distanza per l'arresto",
                              "Distancia de detención", "Odległość złapania", "Дистанция ареста", "Distância de detenção",
                              "逮捕される距離", "체포 거리", "被捕距离", "被捕距離"};
-Texto kSinPinchos = {"Spike-proof tires", "Pneus anti-herses", "Nagelsichere Reifen", "Gomme antichiodo",
-                     "Ruedas a prueba de pinchos", "Opony odporne na kolce", "Шины против шипов", "Pneus à prova de pregos",
-                     "スパイク無効タイヤ", "스파이크 방지 타이어", "防钉刺轮胎", "防釘刺輪胎"};
+Texto kSinPinchos = {"Runflats", "Pneus runflat", "Runflat-Reifen", "Gomme runflat", "Ruedas runflat", "Opony runflat",
+                     "Шины Runflat", "Pneus runflat", "ランフラットタイヤ", "런플랫 타이어", "防爆轮胎", "防爆輪胎"};
 Texto kReinicioRuedas = {"Reset fixes tires", "Pneus réparés au reset", "Reset repariert Reifen", "Il reset ripara le gomme",
                          "Reiniciar repara ruedas", "Reset naprawia opony", "Сброс чинит шины", "Reiniciar repara pneus",
                          "リセットでタイヤ修理", "리셋 시 타이어 수리", "重置时修复轮胎", "重置時修復輪胎"};
@@ -1497,6 +1498,51 @@ Texto kAyudaFichas = {
     "고유 부품 종류를 골라 마커를 추가합니다(3개까지). 상점 뒷방에서 사용합니다.",
     "选择一种独特部件，然后添加其标记，最多三个。在商店密室使用。",
     "選擇一種獨特部件，然後新增其標記，最多三個。在商店密室使用。",
+};
+Texto kApagarTodos = {"Turn off all cheats", "Désactiver tous les cheats", "Alle Cheats ausschalten", "Disattiva tutti i trucchi",
+                      "Desactivar todos los trucos", "Wyłącz wszystkie kody", "Отключить все читы",
+                      "Desativar todos os truques", "すべてのチートをオフ", "모든 치트 끄기", "关闭所有作弊", "關閉所有作弊"};
+Texto kAyudaApagarTodos = {
+    "Every setting in the three tabs goes back to the game's own. Money, bounty, markers, cars and the current heat stay.",
+    "Tous les réglages des trois onglets reviennent à ceux du jeu. Argent, prime, marqueurs, voitures et niveau actuel restent.",
+    "Alle Einstellungen der drei Reiter gehen auf die des Spiels zurück. Geld, Kopfgeld, Marker, Autos und Fahndungslevel bleiben.",
+    "Tutte le impostazioni delle tre schede tornano a quelle del gioco. Soldi, taglia, gettoni, auto e livello attuale restano.",
+    "Todos los ajustes de las tres pestañas vuelven a los del juego. El dinero, la recompensa, los marcadores, los coches y el nivel actual se quedan.",
+    "Wszystkie ustawienia trzech kart wracają do wartości gry. Pieniądze, nagroda, znaczniki, auta i obecny poziom zostają.",
+    "Все настройки трёх вкладок вернутся к значениям игры. Деньги, награда, маркеры, машины и текущий розыск останутся.",
+    "Todos os ajustes dos três separadores voltam aos do jogo. Dinheiro, recompensa, marcadores, carros e nível atual ficam.",
+    "3つのタブの設定をすべてゲーム本来の値に戻します。お金、賞金、マーカー、車、現在の手配レベルはそのままです。",
+    "세 탭의 모든 설정을 게임 기본값으로 되돌립니다. 돈, 현상금, 마커, 차량, 현재 수배 레벨은 그대로입니다.",
+    "三个标签页的所有设置恢复为游戏原值。金钱、悬赏、标记、车辆和当前通缉等级保留。",
+    "三個分頁的所有設定恢復為遊戲原值。金錢、懸賞、標記、車輛和目前通緝等級保留。",
+};
+Texto kConfirmarApagar = {
+    "Press again to turn off every cheat.",
+    "Appuyez encore une fois pour désactiver tous les cheats.",
+    "Drücke noch einmal, um alle Cheats auszuschalten.",
+    "Premi di nuovo per disattivare tutti i trucchi.",
+    "Pulsa otra vez para desactivar todos los trucos.",
+    "Naciśnij jeszcze raz, aby wyłączyć wszystkie kody.",
+    "Нажмите ещё раз, чтобы отключить все читы.",
+    "Prime outra vez para desativar todos os truques.",
+    "もう一度押すと、すべてのチートがオフになります。",
+    "한 번 더 누르면 모든 치트가 꺼집니다.",
+    "再按一次以关闭所有作弊。",
+    "再按一次以關閉所有作弊。",
+};
+Texto kApagados = {
+    "Every cheat is off.",
+    "Tous les cheats sont désactivés.",
+    "Alle Cheats sind ausgeschaltet.",
+    "Tutti i trucchi sono disattivati.",
+    "Todos los trucos están desactivados.",
+    "Wszystkie kody są wyłączone.",
+    "Все читы отключены.",
+    "Todos os truques estão desativados.",
+    "すべてのチートがオフになりました。",
+    "모든 치트가 꺼졌습니다.",
+    "所有作弊均已关闭。",
+    "所有作弊均已關閉。",
 };
 Texto kSinMasFichas = {
     "Not done: no more of these markers can be added. Use one first.",
@@ -1695,18 +1741,18 @@ Texto kCastigoReinicio = {"Reset penalty", "Pénalité de replacement", "Strafe 
                           "Castigo por reinicio", "Kara za reset", "Штраф за сброс", "Penalidade ao reposicionar",
                           "リセットのペナルティ", "리셋 페널티", "重置惩罚", "重置懲罰"};
 Texto kAyudaCastigoReinicio = {
-    "For 2 seconds after you reset, a cop this close busts you at any speed, 4 times as fast. Off: only the normal rules. 90 m (295 ft) is the game's.",
-    "Pendant 2 s après un replacement, un policier à cette distance vous arrête à toute vitesse, 4 fois plus vite. Désactivé : règles normales. 90 m dans le jeu.",
-    "2 s nach dem Zurücksetzen verhaftet dich ein Polizist in dieser Nähe bei jedem Tempo, 4-mal so schnell. Aus: normale Regeln. Im Spiel 90 m.",
-    "Per 2 s dopo un ripristino, un agente entro questa distanza ti arresta a ogni velocità, 4 volte più in fretta. No: regole normali. Nel gioco 90 m.",
-    "Durante 2 s tras reiniciar, un policía a esta distancia te detiene a cualquier velocidad, 4 veces más rápido. No: reglas normales. En el juego, 90 m.",
-    "Przez 2 s po resecie policjant w tej odległości łapie cię przy każdej prędkości, 4 razy szybciej. Wył.: zwykłe zasady. W grze 90 m.",
-    "2 секунды после сброса полицейский на этом расстоянии арестует на любой скорости, в 4 раза быстрее. Выкл.: обычные правила. В игре 90 м.",
-    "Por 2 s após reposicionar, um policial a esta distância prende você a qualquer velocidade, 4 vezes mais rápido. Não: regras normais. No jogo, 90 m.",
-    "リセット後2秒間、この距離内の警察は速度に関係なく4倍の速さで逮捕します。オフ：通常のルールのみ。ゲーム本来は90 mです。",
-    "리셋 후 2초 동안 이 거리 안의 경찰은 속도와 관계없이 4배 빠르게 체포합니다. 끔: 일반 규칙만 적용. 게임 기본은 90 m입니다.",
-    "重置后2秒内，此距离内的警察无论车速都会以4倍速度逮捕你。关：仅普通规则。游戏原值为90米。",
-    "重置後2秒內，此距離內的警察無論車速都會以4倍速度逮捕你。關：僅普通規則。遊戲原值為90公尺。",
+    "For 2 seconds after you reset, a cop this close busts you at any speed, 4 times as fast. 0x: only the normal rules. 1x is the game's 90 m (295 ft).",
+    "Pendant 2 s après un replacement, un policier à cette distance vous arrête à toute vitesse, 4 fois plus vite. 0x : règles normales. 1x : 90 m, comme dans le jeu.",
+    "2 s nach dem Zurücksetzen verhaftet dich ein Polizist in dieser Nähe bei jedem Tempo, 4-mal so schnell. 0x: normale Regeln. 1x: 90 m wie im Spiel.",
+    "Per 2 s dopo un ripristino, un agente entro questa distanza ti arresta a ogni velocità, 4 volte più in fretta. 0x: regole normali. 1x: 90 m, come nel gioco.",
+    "Durante 2 s tras reiniciar, un policía a esta distancia te detiene a cualquier velocidad, 4 veces más rápido. 0x: reglas normales. 1x: 90 m, como en el juego.",
+    "Przez 2 s po resecie policjant w tej odległości łapie cię przy każdej prędkości, 4 razy szybciej. 0x: zwykłe zasady. 1x: 90 m, jak w grze.",
+    "2 секунды после сброса полицейский на этом расстоянии арестует на любой скорости, в 4 раза быстрее. 0x: обычные правила. 1x: 90 м, как в игре.",
+    "Por 2 s após reposicionar, um policial a esta distância prende você a qualquer velocidade, 4 vezes mais rápido. 0x: regras normais. 1x: 90 m, como no jogo.",
+    "リセット後2秒間、この距離内の警察は速度に関係なく4倍の速さで逮捕します。0x：通常のルールのみ。1x：ゲーム本来の90 m。",
+    "리셋 후 2초 동안 이 거리 안의 경찰은 속도와 관계없이 4배 빠르게 체포합니다. 0x: 일반 규칙만 적용. 1x: 게임 기본인 90 m.",
+    "重置后2秒内，此距离内的警察无论车速都会以4倍速度逮捕你。0x：仅普通规则。1x：游戏原值90米。",
+    "重置後2秒內，此距離內的警察無論車速都會以4倍速度逮捕你。0x：僅普通規則。1x：遊戲原值90公尺。",
 };
 Texto kPinchosPolicia = {"Strips stop police", "Herses contre la police", "Nagelsperren gegen Polizei",
                          "Chiodi contro la polizia", "Pinchos contra la policía", "Kolczatki na policję",
@@ -1891,9 +1937,16 @@ void Alternar(const char* clave, bool ahora) {
               escrito ? "" : " (NOT written to the player's file)");
 }
 
+// Marks a row whose setting is not the game's own.
+Fila Marcada(Fila f, const char* clave) {
+  f.changed = rex::cvar::HasNonDefaultValue(clave);
+  return f;
+}
+
 Fila FilaSiNo(const char* texto, const char* ayuda, const char* clave, bool ahora) {
-  return NuevaFila(texto, blur::GameMenuText(ahora ? blur::C_ON : blur::C_OFF), ayuda, false,
-                   [clave, ahora](int) { Alternar(clave, ahora); });
+  return Marcada(NuevaFila(texto, blur::GameMenuText(ahora ? blur::C_ON : blur::C_OFF), ayuda, false,
+                           [clave, ahora](int) { Alternar(clave, ahora); }),
+                 clave);
 }
 
 std::string Numero(double v) {
@@ -1927,8 +1980,9 @@ Fila FilaPor(const char* texto, const char* ayuda, const char* clave, double aho
              double maximo = 4.0) {
   std::string valor = Numero(ahora) + "x";
   if (!detalle.empty()) valor += " (" + detalle + ")";
-  return NuevaFila(texto, std::move(valor), ayuda, false,
-                   [clave, ahora, minimo, maximo](int paso) { CambiarPor(clave, ahora, minimo, maximo, paso); });
+  return Marcada(NuevaFila(texto, std::move(valor), ayuda, false,
+                           [clave, ahora, minimo, maximo](int paso) { CambiarPor(clave, ahora, minimo, maximo, paso); }),
+                 clave);
 }
 
 void FilasPersecucion(std::vector<Fila>& filas, int i) {
@@ -1968,6 +2022,7 @@ void FilasPersecucion(std::vector<Fila>& filas, int i) {
                               REXLOG_INFO("[cheats] nfsmw_trucos_pinchos_policia = {}{}{}", valor, puesto ? "" : " (NOT taken)",
                                           escrito ? "" : " (NOT written to the player's file)");
                             }));
+  filas.back().changed = pinchos != 0;
   filas.push_back(FilaSiNo(kNunca[i], kAyudaNunca[i], "nfsmw_trucos_nunca_detenido", REXCVAR_GET(nfsmw_trucos_nunca_detenido)));
   const double detencion = REXCVAR_GET(nfsmw_trucos_tiempo_detencion);
   filas.push_back(FilaPor(kTiempoDetencion[i], kAyudaTiempoDetencion[i], "nfsmw_trucos_tiempo_detencion", detencion, 0.25,
@@ -1985,22 +2040,12 @@ void FilasPersecucion(std::vector<Fila>& filas, int i) {
   filas.push_back(FilaPor(kDistanciaDetencion[i], kAyudaDistanciaDetencion[i], "nfsmw_trucos_distancia_detencion", distancia, 0.25,
                           metrico ? Numero(kDistancia * distancia) + " m"
                                   : std::to_string(int(kDistancia * distancia * 3.28084 + 0.5)) + " ft"));
-  const int castigo = REXCVAR_GET(nfsmw_trucos_castigo_reinicio);
-  filas.push_back(NuevaFila(kCastigoReinicio[i],
-                            castigo <= 0 ? std::string(blur::GameMenuText(blur::C_OFF))
-                            : metrico    ? std::to_string(castigo) + " m"
-                                         : std::to_string(int(castigo * 3.28084 + 0.5)) + " ft",
-                            kAyudaCastigoReinicio[i], false, [castigo](int paso) {
-                              const int nuevo =
-                                  std::clamp((castigo / kPasoCastigo + (paso > 0 ? 1 : -1)) * kPasoCastigo, 0, kCastigo);
-                              if (nuevo == castigo || !Permitido()) return;
-                              const std::string valor = std::to_string(nuevo);
-                              const bool puesto = rex::cvar::SetFlagByName("nfsmw_trucos_castigo_reinicio", valor);
-                              const bool escrito =
-                                  blur::GameMenuWriteKey(g_config, "nfsmw_trucos_castigo_reinicio", valor);
-                              REXLOG_INFO("[cheats] nfsmw_trucos_castigo_reinicio = {}{}{}", valor, puesto ? "" : " (NOT taken)",
-                                          escrito ? "" : " (NOT written to the player's file)");
-                            }));
+  const double castigo = REXCVAR_GET(nfsmw_trucos_distancia_reinicio);
+  filas.push_back(FilaPor(kCastigoReinicio[i], kAyudaCastigoReinicio[i], "nfsmw_trucos_distancia_reinicio", castigo, 0.0,
+                          castigo <= 0.0 ? std::string(blur::GameMenuText(blur::C_OFF))
+                          : metrico      ? Numero(kCastigo * castigo) + " m"
+                                         : std::to_string(int(kCastigo * castigo * 3.28084 + 0.5)) + " ft",
+                          1.0));
   const double evasion = REXCVAR_GET(nfsmw_trucos_tiempo_huida);
   filas.push_back(FilaPor(kTiempoHuida[i], kAyudaTiempoHuida[i], "nfsmw_trucos_tiempo_huida", evasion, 0.25,
                           Numero(kPerdido * evasion) + " s"));
@@ -2030,6 +2075,7 @@ void FilasCoche(std::vector<Fila>& filas, int i) {
   filas.push_back(NuevaFila(kParBajo[i], std::to_string(par_bajo) + "%", kAyudaParBajo[i], false, [par_bajo](int paso) {
     PonerEntero("nfsmw_trucos_par_bajo", par_bajo, std::clamp((par_bajo / 10 + (paso > 0 ? 1 : -1)) * 10, 0, 100));
   }));
+  filas.back().changed = par_bajo != 0;
   const int reparto = REXCVAR_GET(nfsmw_trucos_reparto);
   filas.push_back(NuevaFila(
       kReparto[i], reparto < 0 ? std::string(kDelCoche[i]) : std::to_string(reparto) + "% / " + std::to_string(100 - reparto) + "%",
@@ -2038,6 +2084,7 @@ void FilasCoche(std::vector<Fila>& filas, int i) {
         const int decena = std::clamp((reparto < 0 ? -1 : reparto / 10) + (paso > 0 ? 1 : -1), -1, 10);
         PonerEntero("nfsmw_trucos_reparto", reparto, decena < 0 ? -1 : decena * 10);
       }));
+  filas.back().changed = reparto != -1;
   filas.push_back(FilaPor(kPesoChoque[i], kAyudaPesoChoque[i], "nfsmw_trucos_peso_choque", REXCVAR_GET(nfsmw_trucos_peso_choque),
                           0.25, {}, 50.0));  // a semi weighs 10,000 kg and so does its trailer
   filas.push_back(FilaSiNo(kSinPinchos[i], kAyudaSinPinchos[i], "nfsmw_trucos_sin_pinchos",
@@ -2091,6 +2138,36 @@ void FilasCarrera(std::vector<Fila>& filas, int i) {
   }));
 }
 
+// The cheats whose setting is not the default one: every setting of this file.
+std::vector<std::string> Puestos() {
+  std::vector<std::string> claves;
+  for (std::string& clave : rex::cvar::ListFlags()) {
+    if (clave.rfind("nfsmw_trucos_", 0) == 0 && rex::cvar::HasNonDefaultValue(clave)) claves.push_back(std::move(clave));
+  }
+  return claves;
+}
+
+// The last row of each tab. The first press asks for a second one, while its message shows. No copy of the saves is
+// needed: it only takes cheats away.
+Fila FilaApagarTodos(int i) {
+  return NuevaFila(kApagarTodos[i], std::to_string(Puestos().size()), kAyudaApagarTodos[i], true, [](int) {
+    const std::vector<std::string> claves = Puestos();
+    if (claves.empty()) {
+      Avisar(Aviso::kApagados);
+      return;
+    }
+    if (g_aviso.load(std::memory_order_acquire) != Aviso::kConfirmarApagar ||
+        AhoraMs() >= g_aviso_hasta.load(std::memory_order_relaxed)) {
+      Avisar(Aviso::kConfirmarApagar);
+      return;
+    }
+    for (const std::string& clave : claves) rex::cvar::ResetToDefault(clave);
+    const bool escrito = blur::GameMenuRemoveKeys(g_config, claves);
+    REXLOG_INFO("[cheats] all off: {} settings{}", claves.size(), escrito ? "" : " (NOT written to the player's file)");
+    Avisar(Aviso::kApagados);
+  });
+}
+
 // A tab's rows, made again several times a second while it is shown. Returns its name.
 std::string Filas(std::vector<Fila>& filas, int idioma, int pestana) {
   const int i = idioma >= 0 && idioma < blur::kMenuLanguages ? idioma : 0;
@@ -2101,6 +2178,7 @@ std::string Filas(std::vector<Fila>& filas, int idioma, int pestana) {
     FilasCoche(filas, i);
   else
     FilasCarrera(filas, i);
+  filas.push_back(FilaApagarTodos(i));
   // Only to measure the footer: its height does not change when a message shows.
   for (const auto* t : {&kAyudaCalor, &kAyudaNunca, &kAyudaDinero, &kAyudaRecompensa, &kConduciendo, &kSinPartida, &kSinCopia,
                         &kAyudaSinPinchos, &kAyudaReinicioRuedas, &kAyudaPolicias, &kAyudaCoches, &kAyudaPiezas, &kAyudaFichas,
@@ -2108,7 +2186,7 @@ std::string Filas(std::vector<Fila>& filas, int idioma, int pestana) {
                         &kAyudaTiempoHuida, &kEnfriamiento, &kAyudaEnfriamiento, &kAyudaSubida, &kAyudaBajada,
                         &kSinMasFichas, &kAyudaTiempoRefuerzos, &kAyudaRefuerzosParados, &kAyudaCantidad, &kAyudaGastoNitro,
                         &kAyudaRecargaNitro, &kAyudaEmpujeNitro, &kAyudaPinchosPolicia, &kAyudaCastigoReinicio,
-                        &kAyudaReparto, &kAyudaParBajo})
+                        &kAyudaReparto, &kAyudaParBajo, &kAyudaApagarTodos, &kConfirmarApagar, &kApagados})
     filas[0].choice_help.push_back((*t)[i]);
   const Aviso aviso = g_aviso.load(std::memory_order_acquire);
   if (aviso != Aviso::kNinguno && AhoraMs() < g_aviso_hasta.load(std::memory_order_relaxed)) {
@@ -2118,6 +2196,8 @@ std::string Filas(std::vector<Fila>& filas, int idioma, int pestana) {
                : aviso == Aviso::kGarajeLleno ? kGarajeLleno[i]
                : aviso == Aviso::kYaTienes    ? kYaTienes[i]
                : aviso == Aviso::kSinMasFichas ? kSinMasFichas[i]
+               : aviso == Aviso::kConfirmarApagar ? kConfirmarApagar[i]
+               : aviso == Aviso::kApagados    ? kApagados[i]
                                               : kSinCopia[i];
       f.help_warn = true;
     }
@@ -2129,7 +2209,7 @@ std::string Filas(std::vector<Fila>& filas, int idioma, int pestana) {
 
 std::string Textos() {
   std::string s;
-  for (const auto* t : {&kParBajo, &kAyudaParBajo, &kReparto, &kDelCoche, &kAyudaReparto, &kCastigoReinicio, &kAyudaCastigoReinicio, &kPinchosPolicia, &kReventadas, &kDestrozado, &kAyudaPinchosPolicia, &kPersecucion, &kCoche, &kCarrera, &kCantidad, &kAyudaCantidad, &kGastoNitro, &kRecargaNitro,
+  for (const auto* t : {&kApagarTodos, &kAyudaApagarTodos, &kConfirmarApagar, &kApagados, &kParBajo, &kAyudaParBajo, &kReparto, &kDelCoche, &kAyudaReparto, &kCastigoReinicio, &kAyudaCastigoReinicio, &kPinchosPolicia, &kReventadas, &kDestrozado, &kAyudaPinchosPolicia, &kPersecucion, &kCoche, &kCarrera, &kCantidad, &kAyudaCantidad, &kGastoNitro, &kRecargaNitro,
                         &kEmpujeNitro, &kAyudaGastoNitro, &kAyudaRecargaNitro, &kAyudaEmpujeNitro, &kCalor, &kDinero, &kRecompensa, &kNunca, &kAyudaCalor, &kAyudaDinero, &kAyudaRecompensa,
                         &kAyudaNunca, &kConduciendo, &kSinPartida, &kSinCopia, &kTiempoDetencion, &kVelocidadDetencion,
                         &kTiempoHuida, &kSubida, &kBajada, &kAyudaTiempoDetencion, &kAyudaVelocidadDetencion,

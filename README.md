@@ -147,7 +147,8 @@ The rest of the settings are in `nfsmw.toml`, next to the NRO.
 ### Cheats (L + R + Left)
 
 Press **L + R + Left** (D-pad) to open the cheats, **L** and **R** to change tabs, and **+** to close them. Nothing
-changes until you use them (1x is the game's own value), and the multipliers are remembered for the next time.
+changes until you use them (1x is the game's own value), and the multipliers are remembered for the next time. A dot marks
+each cheat that is changed, and the tabs that have any.
 
 **Pursuit**
 
@@ -164,7 +165,7 @@ changes until you use them (1x is the game's own value), and the multipliers are
   which they can, in the units chosen in the game.
 - **Busted distance**: how close a cop has to be to bust you (15 metres in the game).
 - **Reset penalty**: for two seconds after you reset the car, the game lets any cop within 90 metres who is after you bust
-  you at any speed and four times as fast. This makes that distance shorter, or turns the penalty off.
+  you at any speed and four times as fast. This makes that distance shorter, and 0x turns the penalty off.
 - **Evade timer** and **Cooldown timer**: how long you have to be out of sight before the police lose you (7 seconds in the
   game), and how long the cooldown lasts after that, one under way included.
 
@@ -176,7 +177,7 @@ changes until you use them (1x is the game's own value), and the multipliers are
 - **Torque split**: how much of the engine's torque goes to the front and rear wheels, in steps of 10%: 0% / 100% is
   rear-wheel drive, 100% / 0% front-wheel drive, and the rest all-wheel drive.
 - **Ramming weight**: how heavy your car is when it hits others. Above 1x it can also move trucks and their trailers. Its speed and handling do not change.
-- **Spike-proof tires**: spike strips do nothing to your car. It is remembered for the next time.
+- **Runflats**: spike strips do nothing to your car. It is remembered for the next time.
 - **Flat tire grip**: your blown tires slide but keep rolling, with this much of their grip. The game locks those wheels.
 - **Reset fixes tires**: resetting the car also repairs its tires. It is remembered for the next time.
 
@@ -191,6 +192,9 @@ changes until you use them (1x is the game's own value), and the multipliers are
 - **Impound markers**: adds the three about the police: get out of a bust, one more impound strike, release a car.
 - **Rival** and **Get the rival's car**: choose a Blacklist rival, from the fifteenth to the second, and get their car as if
   you had won its pink slip. It needs a free place in the garage.
+
+**Turn off all cheats**, the last row of every tab, puts every setting of the three tabs back to the game's own. Press it twice.
+It also shows how many are changed now. The money, bounty, markers and cars you added stay, and so does the current heat.
 
 Money, bounty, markers and cars stay in your save. Before the first cheat of each session your saves are copied: you can go back to that
 copy in the menu, in **Saves**.

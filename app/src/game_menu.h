@@ -93,6 +93,7 @@ class GameMenuDialog : public rex::ui::ImGuiDialog {
     std::function<void(int step)> act;
     bool button = false;     // pressed with A alone: no arrows
     bool help_warn = false;  // its help in the warning's colour
+    bool changed = false;    // a cheat whose setting is not the game's own: a dot and its value in the accent's colour
   };
 
  protected:
@@ -208,6 +209,8 @@ struct GameMenuStyle {
 };
 GameMenuStyle GameMenuLook(const ImGuiIO& io);
 bool GameMenuWriteKey(const std::filesystem::path& config, const std::string& key, const std::string& toml);
+// Takes keys out of the player's file, all in one write: they go back to their defaults at the next start.
+bool GameMenuRemoveKeys(const std::filesystem::path& config, const std::vector<std::string>& keys);
 // The menu's own text (game_menu_text.h's MenuText ids: On, Off, System ...) in the menu's language.
 const char* GameMenuText(int id);
 // The Settings tab's rows as the menu makes them in a language row (game hook included), for a check without the UI.
